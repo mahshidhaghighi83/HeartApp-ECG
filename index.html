@@ -120,12 +120,12 @@ canvas{display:block;width:100%;border-radius:12px;background:#fff}
       <span class="spacer"></span>
       <span class="chip" id="modelChip"><i></i><span id="modelTxt">در حال بررسی مدل…</span></span>
     </div>
-    <svg class="ecgline" viewBox="0 0 1000 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28H180l12-4 12 4h40l8 2 8-24 10 40 8-18h60l10-4 12 4h80l8 2 8-24 10 40 8-18h120l10-4 12 4h120l8 2 8-24 10 40 8-18h100"/></svg>
+    <svg class="ecgline" id="hdrEcg" viewBox="0 0 1000 46" preserveAspectRatio="none" aria-hidden="true"><path id="hdrPath" d="M0 28H180l12-4 12 4h40l8 2 8-24 10 40 8-18h60l10-4 12 4h80l8 2 8-24 10 40 8-18h120l10-4 12 4h120l8 2 8-24 10 40 8-18h100"/></svg>
   </header>
 
   <section class="card">
     <h2 class="step"><b>۱</b>فایل نوار قلب را انتخاب کنید</h2>
-    <p class="hint">همه‌ی کارها روی همین کامپیوتر انجام می‌شود و فایل شما به جایی فرستاده نمی‌شود.</p>
+    <p class="hint">تحلیل داخل مرورگر خودتان انجام می‌شود و فایل شما به هیچ جا فرستاده نمی‌شود.</p>
     <label class="drop" id="drop">
       <input type="file" id="pick" multiple accept=".hea,.dat,.atr,.csv,.txt">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
@@ -182,12 +182,14 @@ canvas{display:block;width:100%;border-radius:12px;background:#fff}
     </div>
   </section>
 
-  <div class="disc">این ابزار برای پژوهش دانشگاهی ساخته شده و جایگزین تشخیص پزشک نیست. نتیجه فقط وجود ضربان‌های نابجا را بررسی می‌کند و ریتم‌های دیگر (مثل فیبریلاسیون دهلیزی) را نشان نمی‌دهد.</div>
+  <div class="disc">این ابزار برای پژوهش دانشگاهی ساخته شده و جایگزین تشخیص پزشک نیست. نتیجه فقط وجود ضربان‌های نابجا را بررسی می‌کند و ریتم‌های دیگر (مثل فیبریلاسیون دهلیزی) را نشان نمی‌دهد. ورودی این ابزار سیگنال الکتریکی نوار قلب (ECG) است. تحلیل صدای قلب (PCG) در آن نیست، چون در آزمون ما مدل صدا از حدس تصادفی بهتر نبود.</div>
 </div>
 
 <div id="busy"><div><svg viewBox="0 0 260 70"><path d="M0 40H60l8-3 8 3h20l6 2 6-30 8 52 6-24h40l8-3 8 3h30"/></svg><p><b>در حال تحلیل سیگنال…</b></p></div></div>
 <div id="errbar"></div>
 
+<script src="engine.js"></script>
+<script src="model.js" onerror="window.MODEL_JS_MISSING=true"></script>
 <script>
 const $=s=>document.querySelector(s);
 const fa=(n,d=0)=>Number(n).toLocaleString('fa-IR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -198,13 +200,13 @@ let FILES=[],RES=null,SEL=0,MODEL=null,WCACHE={};
 const ext=n=>n.toLowerCase().split('.').pop();
 
 /* ---------- مدل ---------- */
-fetch('/api/status').then(r=>r.json()).then(s=>{
-  MODEL=s;const chip=$('#modelChip');
+(function(){
+  const s=Engine.status();MODEL=s;const chip=$('#modelChip');
   if(s.model_loaded){$('#modelTxt').textContent='مدل آماده است · پنجره‌ی '+fa(s.window_sec)+' ثانیه‌ای'}
   else{chip.classList.add('bad');$('#modelTxt').textContent='مدل پیدا نشد';
-    showErr('فایل «'+s.model_file+'» پیدا نشد. فایل model.joblib (خروجی آموزش) را کنار فایل app.py بگذارید و برنامه را دوباره اجرا کنید.')}
+    showErr('فایل model.js کنار index.html پیدا نشد. با برنامه‌ی export_model.py آن را از model.joblib بسازید و کنار index.html بگذارید.')}
   refresh();
-}).catch(()=>{$('#modelTxt').textContent='ارتباط با برنامه برقرار نیست'});
+})();
 
 /* ---------- انتخاب فایل ---------- */
 const drop=$('#drop'),pick=$('#pick');
@@ -247,16 +249,13 @@ function showErr(t){const e=$('#err');e.textContent=t;e.classList.add('show')}
 function hideErr(){$('#err').classList.remove('show')}
 
 /* ---------- تحلیل ---------- */
-const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(f)});
 $('#go').onclick=async()=>{
   hideErr();$('#busy').classList.add('show');
   try{
     const m=mode();
     const use=FILES.filter(f=>m.kind==='wfdb'?[m.stem+'.hea',m.stem+'.dat',m.stem+'.atr'].includes(f.name.toLowerCase()):/\.(csv|txt)$/i.test(f.name));
-    const files=await Promise.all(use.map(async f=>({name:f.name,b64:await b64(f)})));
-    const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files,fs:$('#fs').value,column:$('#col').value})});
-    const j=await r.json();
-    if(!r.ok) throw new Error(j.error||'خطا');
+    await new Promise(r=>setTimeout(r,60));            // فرصت برای نمایش انیمیشن «در حال تحلیل»
+    const j=await Engine.analyzeFiles(use,{fs:$('#fs').value,column:$('#col').value});
     RES=j;WCACHE={};SEL=Math.max(0,j.windows.findIndex(w=>w.flag));
     render();
   }catch(e){showErr(e.message||String(e))}
@@ -277,10 +276,21 @@ function render(){
   $('#stats').innerHTML=[[mmss(R.duration_sec),'مدت ضبط'],[fa(n),'تعداد پنجره'],[fa(fl),'پنجره‌ی مشکوک'],[R.hr_mean==null?'—':fa(R.hr_mean),'میانگین ضربان (در دقیقه)']]
     .map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
   $('#lgTruth').style.display=$('#lgBad').style.display=R.has_truth?'':'none';
-  agreement();drawTL();loadWindow(SEL);
+  agreement();drawTL();loadWindow(SEL);headerStrip();
   $('#results').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
+/* نوار بالای صفحه: بعد از تحلیل، ده ثانیه‌ی اول سیگنال خود کاربر را نشان می‌دهد */
+function headerStrip(){
+  try{
+    const d=Engine.windowView(RES.id,0,500),y=d.y;if(!y||y.length<10)return;
+    let mn=Infinity,mx=-Infinity;for(const v of y){if(v<mn)mn=v;if(v>mx)mx=v}
+    const sp=(mx-mn)||1;let p='';
+    y.forEach((v,i)=>{p+=(i?'L':'M')+(i*1000/(y.length-1)).toFixed(1)+' '+(40-(v-mn)/sp*34).toFixed(1)});
+    const el=$('#hdrPath');el.setAttribute('d',p);el.setAttribute('vector-effect','non-scaling-stroke');el.style.strokeDasharray='none';el.style.strokeDashoffset='0';el.style.animation='none';
+    $('#hdrEcg').style.opacity='.9';
+  }catch(e){}
+}
 function agreement(){
   const a=$('#agree');if(!RES.has_truth){a.classList.remove('show');return}
   let tp=0,fp=0,fn=0,tn=0;
@@ -333,7 +343,7 @@ async function loadWindow(i){
   $('#wmeta').innerHTML=`پنجره‌ی <bdi>${fa(i+1)}</bdi> از <bdi>${fa(RES.windows.length)}</bdi> &nbsp;|&nbsp; از <bdi>${mmss(q.t0)}</bdi> تا <bdi>${mmss(q.t0+RES.window_sec)}</bdi> &nbsp;|&nbsp; احتمال <bdi>${fa(q.p*100)}٪</bdi> &nbsp;|&nbsp; ${q.hr==null?'ضربان نامشخص':'<bdi>'+fa(q.hr)+'</bdi> ضربان در دقیقه'} &nbsp;|&nbsp; `+
     `<span class="badge ${q.flag?'risk':'ok'}">${q.flag?'مشکوک':'عادی'}</span>`+(q.truth==null?'':` &nbsp;|&nbsp; متخصص: <span class="badge ${q.truth?'risk':'ok'}">${q.truth?'ضربان نابجا':'عادی'}</span>`);
   const key=RES.id+':'+i;
-  if(!WCACHE[key]){const r=await fetch(`/api/window?id=${RES.id}&i=${i}`);WCACHE[key]=await r.json()}
+  if(!WCACHE[key]){WCACHE[key]=Engine.windowView(RES.id,i)}
   if(SEL===i) drawWindow(WCACHE[key],q);
 }
 function drawWindow(d,q){
