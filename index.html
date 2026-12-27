@@ -17,7 +17,7 @@ body{background:linear-gradient(180deg,#DCEEFA 0,#F1F8FD 420px,#F4FAFE 100%);bac
 .wrap{max-width:900px;margin:0 auto;padding:0 16px}
 
 /* بالای صفحه */
-.hero{margin-top:16px;border-radius:26px;background:var(--grad);color:#fff;position:relative;overflow:hidden;padding:22px 26px 54px;box-shadow:var(--shadow)}
+.hero{margin-top:16px;border-radius:26px;background:var(--grad);color:#fff;position:relative;overflow:hidden;padding:22px 26px 86px;box-shadow:var(--shadow)}
 .hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.10)}
 .hero::before{width:230px;height:230px;top:-90px;left:-50px}
 .hero::after{width:130px;height:130px;bottom:-40px;right:30%}
@@ -26,10 +26,12 @@ body{background:linear-gradient(180deg,#DCEEFA 0,#F1F8FD 420px,#F4FAFE 100%);bac
 .logo svg{width:32px;height:32px}
 h1{margin:0;font-size:1.55rem;font-weight:800;line-height:1.4}
 .hero p{margin:2px 0 0;opacity:.92;font-size:.95rem}
-.ecg{position:absolute;left:0;right:0;bottom:0;height:46px;width:100%;opacity:.75}
-.ecg path{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 5s linear infinite}
-@keyframes draw{0%{stroke-dashoffset:1400}60%,100%{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){.ecg path{animation:none;stroke-dashoffset:0}}
+.ecg{position:absolute;left:0;right:0;bottom:34px;height:40px;width:100%;opacity:.9}
+.ecg path{fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round}
+.ecg .base{stroke-width:1.4;opacity:.35}
+.ecg .live{stroke-width:2.4;stroke-dasharray:260 1200;stroke-dashoffset:260;animation:draw 4.5s linear infinite;filter:drop-shadow(0 0 4px rgba(255,255,255,.9))}
+@keyframes draw{from{stroke-dashoffset:260}to{stroke-dashoffset:-1200}}
+@media (prefers-reduced-motion:reduce){.ecg .live{animation:none;stroke-dasharray:none}}
 
 /* تب‌ها */
 nav{margin-top:-30px;position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -44,7 +46,7 @@ nav a[aria-current=page]{background:var(--grad);color:#fff;border-color:transpar
 nav a[aria-current=page] .ico{background:rgba(255,255,255,.22);color:#fff}
 nav a[aria-current=page] small{color:#E3F5FF}
 @media (max-width:820px){nav{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:420px){nav{gap:8px}nav a{padding:10px;gap:9px}.ico{width:38px;height:38px}nav b{font-size:.9rem}h1{font-size:1.25rem}.hero{padding:18px 18px 52px}.logo{width:48px;height:48px}}
+@media (max-width:420px){nav{gap:8px}nav a{padding:10px;gap:9px}.ico{width:38px;height:38px}nav b{font-size:.9rem}h1{font-size:1.25rem}.hero{padding:18px 18px 92px}.logo{width:48px;height:48px}}
 
 main{margin-top:6px}
 iframe{width:100%;border:0;display:block;min-height:600px;background:transparent}
@@ -63,7 +65,7 @@ footer{text-align:center;color:var(--ink-2);font-size:.82rem;padding:6px 0 26px}
         <p>سه راه ورودی: داده‌ی عددی، صدا و ویدیو، و عکس نوار قلب</p>
       </div>
     </div>
-    <svg class="ecg" viewBox="0 0 900 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 H120 l10-6 10 6 H210 l8 4 8-26 8 40 8-18 H330 l10-7 12 7 H470 l8 4 8-26 8 40 8-18 H590 l10-7 12 7 H730 l8 4 8-26 8 40 8-18 H900"/></svg>
+    <svg class="ecg" viewBox="0 0 900 46" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 30H30 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H295 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H545 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H820 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H1075 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0 H900"/><path class="live" d="M0 30H30 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H295 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H545 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H820 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0H1075 q7,-9 14,0 h8 l3,4 l4,-30 l5,38 l3,-12 h12 q10,-13 20,0 H900"/></svg>
   </header>
 
   <nav id="tabs" aria-label="بخش‌های سامانه">
