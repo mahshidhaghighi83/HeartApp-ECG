@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل عکس نوار قلب</title>
+<style>
+:root{--brand:#1A7FD0;--brand-2:#0E5FA3;--teal:#12B5A6;--risk:#E5484D;--risk-bg:#FDECEC;--ok:#12A66E;--ok-bg:#E4F6EE;--warn:#B97A00;--warn-bg:#FFF4E0;--ink:#17324d;--ink-2:#56708a;--line:#D9E8F4;--surface:#fff;--surface-2:#F2F8FD;--bg:#F4FAFE}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.8}
+.wrap{max-width:860px;margin:0 auto;padding:18px 16px 30px;display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 22px rgba(26,127,208,.07)}
+h2{margin:0 0 6px;font-size:1.15rem}
+p{margin:.3em 0;color:var(--ink-2)}
+.drop{display:block;border:2px dashed #9CC6E8;border-radius:16px;background:var(--surface-2);padding:24px 14px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--brand);background:#E9F4FD}
+.drop b{display:block;font-size:1.05rem;color:var(--brand-2)}
+.btn{font:inherit;font-weight:700;border:0;border-radius:14px;padding:11px 26px;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--brand),var(--teal))}
+.btn.ghost{background:#fff;color:var(--brand-2);border:1px solid var(--line);padding:8px 16px;font-weight:500}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=number]{font:inherit;width:90px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.stat small{display:block;color:var(--ink-2)}
+.stat strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;border-radius:999px;padding:3px 14px;font-weight:700;font-size:.9rem}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.risk{background:var(--risk-bg);color:var(--risk)}.chip.na{background:#EEF1F4;color:#566}
+.err{background:var(--risk-bg);color:#9b2226;border-radius:12px;padding:10px 14px}
+canvas{max-width:100%;display:block;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+#crop{touch-action:none;cursor:crosshair;margin-top:10px}
+#plot{width:100%;height:190px}
+.note{font-size:.88rem;background:var(--warn-bg);border-radius:12px;padding:10px 14px;color:#6b4a00}
+ul{margin:.4em 0;padding-inline-start:1.3em;color:var(--ink-2)}
+[hidden]{display:none!important}
+</style>
+<style>html.embedded,html.embedded body{background:transparent!important}</style>
+<script>try{if(window.parent!==window)document.documentElement.classList.add('embedded')}catch(e){}</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h2>تحلیل عکس نوار قلب (ECG)</h2>
+    <p>عکس یا اسکن یک نوار قلب را بدهید. برنامه خط نوار را از روی عکس بیرون می‌کشد و همان مدل تشخیص ضربان نابه‌جا (آریتمی) را روی آن اجرا می‌کند. فایل فقط در مرورگر شما پردازش می‌شود.</p>
+    <label class="drop" id="drop" for="file"><b>عکس را اینجا بکشید یا کلیک کنید</b><span id="fname" style="color:var(--ink-2)">JPG یا PNG</span></label>
+    <input id="file" type="file" accept="image/*" hidden>
+    <div id="cropbox" hidden>
+      <p><b>مرحله‌ی ۱:</b> با کشیدن موس یا انگشت روی عکس، فقط <b>یک نوار (یک لید)</b> را قاب بگیرید؛ از اول تا آخر خط، بدون نوشته‌ی اطراف. قاب را حتماً بکشید (حتی اگر عکس فقط یک خط است)، چون نوشته‌ها و حاشیه‌ها نتیجه را خراب می‌کنند.</p>
+      <canvas id="crop"></canvas>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="resetCrop">برداشتن قاب</button></div>
+      <p style="margin-top:12px"><b>مرحله‌ی ۲:</b> عرض قابِ شما چند ثانیه را نشان می‌دهد؟ (در سرعت استاندارد ۲۵ میلی‌متر بر ثانیه، نوار ۱۰ ثانیه‌ای ۲۵۰ میلی‌متر یعنی ۵۰ مربع بزرگ است.)</p>
+      <div class="row"><input id="secs" type="number" min="1" max="60" step="0.5" value="10"> <span>ثانیه</span>
+      <button class="btn" id="go">تحلیل کن</button><span id="busy" hidden>در حال تحلیل…</span></div>
+    </div>
+    <div id="err" class="err" hidden style="margin-top:10px"></div>
+  </div>
+
+  <div class="card" id="res" hidden>
+    <h2>نتیجه</h2>
+    <div id="verdict"></div>
+    <div class="stats">
+      <div class="stat"><small>احتمال ضربان نابه‌جا</small><strong id="pp">—</strong></div>
+      <div class="stat"><small>ضربان تقریبی</small><strong id="hr">—</strong></div>
+      <div class="stat"><small>ضربه‌های پیداشده</small><strong id="nb">—</strong></div>
+      <div class="stat"><small>خط پیداشده در عکس</small><strong id="cov">—</strong></div>
+    </div>
+    <p style="margin-top:12px">خطی که از عکس بیرون کشیده شد (نقطه‌های قرمز: ضربه‌هایی که برنامه دید). اگر این نمودار با عکس شما نمی‌خواند، نتیجه را باور نکنید:</p>
+    <canvas id="plot"></canvas>
+    <ul id="notes"></ul>
+  </div>
+
+  <div class="note">این بخش <b>تشخیص پزشکی نیست</b>. مدل با سیگنال‌های دیجیتال تمیز (پایگاه MIT-BIH) آموزش دیده و روی عکس و اسکن آزمایش نشده است؛ کیفیت عکس، نور، چین‌خوردگی و شبکه‌ی کاغذ می‌تواند نتیجه را خراب کند. فقط ضربان‌های نابه‌جا را می‌سنجد، نه سکته، فیبریلاسیون دهلیزی یا بیماری‌های دیگر. هر نتیجه را به پزشک نشان دهید.</div>
+</div>
+
+<script src="engine.js"></script>
+<script src="model.js" onerror="window.MODEL_JS_MISSING=true"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+class UserError extends Error{}
+const MAXW=1800;
+let img=null, sc=1, rect=null, drag=null;       // rect در مختصات تصویر کاهش‌یافته
+
+function fit(){try{parent.postMessage({h:document.documentElement.scrollHeight},'*');}catch(_){}}
+if(window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+
+function loadImage(f){
+  const url=URL.createObjectURL(f), im=new Image();
+  im.onload=()=>{ img=im; sc=Math.min(1,MAXW/im.naturalWidth); rect=null;
+    $('fname').textContent=f.name; $('cropbox').hidden=false; $('res').hidden=true; $('err').hidden=true; drawCrop(); fit(); };
+  im.onerror=()=>showErr('این فایل به‌عنوان عکس خوانده نشد. JPG یا PNG بدهید (فرمت HEIC گوشی را اول به JPG تبدیل کنید).');
+  im.src=url;
+}
+$('file').addEventListener('change',e=>{if(e.target.files[0])loadImage(e.target.files[0]);});
+const drop=$('drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])loadImage(e.dataTransfer.files[0]);});
+function showErr(m){$('err').hidden=false;$('err').textContent=m;fit();}
+
+/* ---------- قاب‌گرفتن ---------- */
+const cv=$('crop');
+function drawCrop(){
+  const maxW=Math.min(cv.parentElement.clientWidth||800,860), w=img.naturalWidth*sc, k=Math.min(1,maxW/w);
+  cv.width=Math.round(w*k); cv.height=Math.round(img.naturalHeight*sc*k); cv.dataset.k=k;
+  const g=cv.getContext('2d'); g.drawImage(img,0,0,cv.width,cv.height);
+  if(rect){
+    g.fillStyle='rgba(10,30,50,.45)'; g.fillRect(0,0,cv.width,cv.height);
+    const x=rect.x*k,y=rect.y*k,ww=rect.w*k,hh=rect.h*k;
+    g.drawImage(img,rect.x/sc,rect.y/sc,rect.w/sc,rect.h/sc,x,y,ww,hh);
+    g.strokeStyle='#E5484D'; g.lineWidth=2; g.strokeRect(x,y,ww,hh);
+  }
+}
+function pt(e){const r=cv.getBoundingClientRect(),k=+cv.dataset.k; return {x:Math.max(0,Math.min(cv.width,(e.clientX-r.left)*cv.width/r.width))/k, y:Math.max(0,Math.min(cv.height,(e.clientY-r.top)*cv.height/r.height))/k};}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag=pt(e);});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);rect={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};drawCrop();});
+cv.addEventListener('pointerup',()=>{drag=null;if(rect&&(rect.w<40||rect.h<20))rect=null;drawCrop();});
+$('resetCrop').addEventListener('click',()=>{rect=null;drawCrop();});
+window.addEventListener('resize',()=>{if(img)drawCrop();});
+
+/* ---------- استخراج خط ---------- */
+function otsu(vals){
+  const h=new Float64Array(256); for(const v of vals) h[v]++;
+  let tot=vals.length,sum=0; for(let i=0;i<256;i++) sum+=i*h[i];
+  let wB=0,sB=0,best=0,bt=100;
+  for(let t=0;t<256;t++){wB+=h[t]; if(!wB) continue; const wF=tot-wB; if(!wF) break; sB+=t*h[t];
+    const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2; if(v>best){best=v;bt=t;}}
+  return bt;
+}
+function digitize(){
+  const c=document.createElement('canvas');
+  const R=rect||{x:0,y:0,w:img.naturalWidth*sc,h:img.naturalHeight*sc};
+  c.width=Math.max(50,Math.round(R.w)); c.height=Math.max(20,Math.round(R.h));
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+  g.drawImage(img,R.x/sc,R.y/sc,R.w/sc,R.h/sc,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height).data, W=c.width, H=c.height;
+  const v=new Uint8Array(W*H); const dark=[];
+  for(let i=0;i<W*H;i++){const m=Math.max(d[4*i],d[4*i+1],d[4*i+2]); v[i]=m; if(m<200) dark.push(m);}
+  if(dark.length<0.002*W*H) throw new UserError('خط تیره‌ای در عکس پیدا نشد. عکس را روشن‌تر و واضح‌تر بگیرید، یا قاب را روی خط نوار بگذارید.');
+  const thr=Math.max(60,Math.min(150,otsu(dark)));
+  const ys=new Float64Array(W).fill(NaN); let found=0, prev=NaN;
+  for(let x=0;x<W;x++){
+    // خوشه‌های پیکسل تیره در این ستون
+    const cl=[]; let s=-1;
+    for(let y=0;y<=H;y++){ const on=y<H&&v[y*W+x]<thr; if(on&&s<0)s=y; if(!on&&s>=0){cl.push([s,y-1]);s=-1;} }
+    if(!cl.length) continue;
+    let pick;
+    if(Number.isNaN(prev)){ pick=cl.reduce((a,b)=>(b[1]-b[0]>a[1]-a[0])?b:a); }
+    else{ // خوشه‌ای که بازه‌اش به y قبلی نزدیک‌تر است؛ دامنه‌ی خوشه هم در نظر گرفته می‌شود تا خط عمودی QRS دنبال شود
+      pick=cl.reduce((a,b)=>{const da=Math.min(Math.abs(a[0]-prev),Math.abs(a[1]-prev)),db=Math.min(Math.abs(b[0]-prev),Math.abs(b[1]-prev));return db<da?b:a;}); }
+    // در QRS خط عمودی است: اگر y قبلی بالاتر/پایین‌تر است انتهای دورتر خوشه را برمی‌داریم تا قله ثبت شود
+    const mid=(pick[0]+pick[1])/2, far=Math.abs(pick[0]-prev)>Math.abs(pick[1]-prev)?pick[0]:pick[1];
+    const y=(!Number.isNaN(prev)&&pick[1]-pick[0]>0.12*H)?far:mid;
+    ys[x]=y; prev=y; found++;
+  }
+  const cover=found/W;
+  if(cover<0.6) throw new UserError('فقط '+Math.round(cover*100)+'٪ از عرض قاب خط تیره داشت. قاب را فقط روی یک نوار بگذارید و مطمئن شوید خط پررنگ‌تر از شبکه است.');
+  // پرکردن شکاف‌ها
+  let last=-1; for(let x=0;x<W;x++){ if(!Number.isNaN(ys[x])){ if(last>=0&&x-last>1){for(let k=last+1;k<x;k++)ys[k]=ys[last]+(ys[x]-ys[last])*(k-last)/(x-last);} else if(last<0){for(let k=0;k<x;k++)ys[k]=ys[x];} last=x; } }
+  for(let x=last+1;x<W;x++) ys[x]=ys[last];
+  const sm=new Float64Array(W); for(let x=0;x<W;x++){const a=ys[Math.max(0,x-1)],b=ys[x],c2=ys[Math.min(W-1,x+1)]; sm[x]=(a+b+c2)/3;}
+  return {ys:sm,cover,W,H};
+}
+
+/* ---------- تحلیل ---------- */
+function toCsv(ys,secs){
+  const FS=360, n=Math.round(Math.max(secs,secs>=9.5&&secs<10?10:secs)*FS), out=['ecg'];
+  for(let i=0;i<n;i++){const u=i/(n-1)*(ys.length-1), a=Math.floor(u), b=Math.min(ys.length-1,a+1); out.push((-(ys[a]+(ys[b]-ys[a])*(u-a))).toFixed(4));}
+  return out.join('\n');
+}
+function plot(view,thrFlag){
+  const c=$('plot'),dpr=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  const y=view.y; let mn=Infinity,mx=-Infinity; for(const v of y){if(v<mn)mn=v;if(v>mx)mx=v;}
+  const X=i=>6+(W-12)*i/(y.length-1),Y=v=>H-10-(H-20)*(v-mn)/Math.max(1e-9,mx-mn);
+  g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();g.lineWidth=1.4;g.beginPath();
+  y.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
+  g.fillStyle='#E5484D';for(const r of view.r){g.beginPath();g.arc(X(r),Y(y[r]),4,0,6.3);g.fill();}
+}
+async function run(){
+  $('err').hidden=true;$('busy').hidden=false;$('go').disabled=true;
+  try{
+    if(typeof Engine==='undefined') throw new UserError('فایل engine.js پیدا نشد. باید کنار همین صفحه باشد.');
+    if(window.MODEL_JS_MISSING||!window.HEART_MODEL) throw new UserError('فایل مدل (model.js) پیدا نشد.');
+    const secs=parseFloat($('secs').value);
+    if(!(secs>=9.5)) throw new UserError('مدل برای هر تحلیل یک پنجره‌ی ۱۰ ثانیه‌ای لازم دارد. نواری که حداقل ۱۰ ثانیه (حدود ۵۰ مربع بزرگ) باشد انتخاب کنید.');
+    if(!rect) throw new UserError('اول روی عکس، دور خط نوار قاب بکشید (مرحله‌ی ۱).');
+    const t=digitize();
+    const file=new File([toCsv(t.ys,secs)],'image.csv',{type:'text/csv'});
+    const r=await Engine.analyzeFiles([file],{fs:360,column:0});
+    const w=r.windows[0], thr=r.threshold, flag=w.flag===1;
+    $('res').hidden=false;
+    let cls,txt;
+    if(w.beats<4||w.hr===null||w.hr<25||w.hr>230){cls='na';txt='ضربه‌ها از روی عکس درست پیدا نشد؛ نتیجه قابل‌اعتماد نیست';}
+    else if(flag){cls='risk';txt='نشانه‌هایی از ضربان نابه‌جا (آریتمی) در این نوار دیده شد';}
+    else{cls='ok';txt='ضربان نابه‌جای مشخصی در این نوار دیده نشد';}
+    $('verdict').innerHTML='<span class="chip '+cls+'">'+txt+'</span>';
+    $('pp').textContent=Math.round(w.p*100)+'٪'; $('hr').textContent=w.hr===null?'—':Math.round(w.hr); $('nb').textContent=w.beats; $('cov').textContent=Math.round(t.cover*100)+'٪';
+    const notes=['آستانه‌ی تصمیم مدل '+Math.round(thr*100)+'٪ است؛ احتمال بالاتر از آن «علامت‌دار» حساب می‌شود.'];
+    if(secs>10.5) notes.push('فقط ۱۰ ثانیه‌ی اول قاب تحلیل شد.');
+    if(cls==='ok') notes.push('«دیده نشد» یعنی عدم وجود بیماری نیست. مدل فقط ضربان‌های نابه‌جا را می‌شناسد و روی عکس آزمایش نشده است.');
+    if(cls==='risk') notes.push('علامت‌دار‌شدن ممکن است به‌خاطر خطای استخراج خط از عکس باشد. نمودار پایین را با عکس مقایسه کنید.');
+    $('notes').innerHTML=notes.map(x=>'<li>'+x+'</li>').join('');
+    plot(Engine.windowView(r.id,0,1800),thr); fit();
+    window.__lastResult={p:w.p,flag:w.flag,hr:w.hr,beats:w.beats,cover:t.cover,cls};
+  }catch(e){ showErr(e instanceof UserError||(typeof Engine!=='undefined'&&e instanceof Engine.UserError)?e.message:'خطای پیش‌بینی‌نشده: '+e.message); }
+  finally{$('busy').hidden=true;$('go').disabled=false;fit();}
+}
+$('go').addEventListener('click',run);
+})();
+</script>
+</body>
+</html>
